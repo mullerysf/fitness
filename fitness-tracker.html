@@ -242,7 +242,7 @@
       </div>
 
       <!-- Nutrition summary -->
-      <div class="card">
+      <div class="card" data-needs-tab="nutrition">
         <div class="card-title">Today's Nutrition</div>
         <div class="big-stat">
           <div class="num" id="today-cals">0</div>
@@ -261,7 +261,7 @@
       </div>
 
       <!-- Key anchors -->
-      <div class="card">
+      <div class="card" data-needs-tab="nutrition">
         <div class="card-title">Nutrition Anchors</div>
         <div class="check-list" id="anchor-list"></div>
       </div>
@@ -523,8 +523,8 @@
         </div>
         <div class="stat-card">
           <div class="stat-val" id="prog-streak">0</div>
-          <div class="stat-lbl">Streak</div>
-          <div class="stat-delta" style="color:var(--muted)">Days</div>
+          <div class="stat-lbl">Workouts</div>
+          <div class="stat-delta" style="color:var(--muted)">Last 7 days</div>
         </div>
       </div>
 
@@ -743,6 +743,13 @@ const CARDIO_PLAN = {
 };
 
 // ── NAV ──────────────────────────────────────────────────────────────
+// Tabs hidden for now (Dec 2026). Nothing is deleted: take a tab out of this list to bring it back.
+const HIDDEN_TABS = ['nutrition','compliance','golf'];
+HIDDEN_TABS.forEach(t => {
+  const b = document.querySelector(`.nav-btn[data-tab="${t}"]`);
+  if (b) b.style.display = 'none';
+  document.querySelectorAll(`[data-needs-tab="${t}"]`).forEach(el => { el.style.display = 'none'; });
+});
 const TAB_NAMES = ['today','workouts','nutrition','compliance','golf','progress'];
 
 function switchTab(name) {
@@ -1546,7 +1553,8 @@ function renderProgress() {
     return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
   });
   document.getElementById('prog-workouts').textContent = thisMonth.length;
-  document.getElementById('prog-streak').textContent = state.clearStreak;
+  const weekAgo = new Date(Date.now() - 7 * 86400000);
+  document.getElementById('prog-streak').textContent = state.workoutHistory.filter(w => new Date(w.date) >= weekAgo).length;
 
   const url = state.scriptUrl || '';
   document.getElementById('script-url-input').value = url;
