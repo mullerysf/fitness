@@ -241,6 +241,25 @@
         </div>
       </div>
 
+      <!-- Workout quick access -->
+      <div class="card" id="workout-today-card">
+        <div class="card-title">Today's Training</div>
+        <div id="workout-today-preview"></div>
+      </div>
+
+      <!-- GNGE 2026 reminder -->
+      <div class="card" style="border-color:rgba(239,68,68,.35);background:linear-gradient(135deg,rgba(239,68,68,.10),var(--surface));">
+        <div class="card-title" style="color:var(--red);">Remember GNGE 2026</div>
+        <div style="font-size:15px;font-weight:700;line-height:1.4;margin-bottom:8px;">You led by 6 going into Saturday and lost by 1 net.</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:10px;">97 at Deacon's Lodge, 93 at Cragun's, then 107 at The Classic. Short wedges from the rough over water, decelerating chips, five holes 3 or more over. Your own read: the swing was tired from too little golf in the weeks before. You had it in your grip. That is not okay, and it is why you train now.</div>
+        <div id="daily-line" style="font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:700;color:var(--text);padding:10px 12px;background:var(--surface2);border-radius:var(--radius-sm);line-height:1.35;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">2027 Rules on the Course</div>
+        <div id="gnge-rules" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
       <!-- Nutrition summary -->
       <div class="card" data-needs-tab="nutrition">
         <div class="card-title">Today's Nutrition</div>
@@ -267,11 +286,6 @@
       </div>
 
 
-      <!-- Workout quick access -->
-      <div class="card" id="workout-today-card">
-        <div class="card-title">Today's Training</div>
-        <div id="workout-today-preview"></div>
-      </div>
     </div>
 
     <!-- WORKOUTS TAB -->
@@ -593,6 +607,7 @@ function defaultState() {
     mentalCheck: {},
     mentalReadiness: 55,
     workoutSets: {},
+    armChoice: {},
     workoutHistory: [],
     bodyStats: [],
     complianceNotes: '',
@@ -634,13 +649,23 @@ function saveState() {
 const UPPER_GYM = [
   { id:'warmup', name:'Shoulder Warm-Up', target:'Required', icon:'🔥', section:'WARM-UP', how:'Band pull-aparts x15, band external rotations x15, arm circles x10 each direction. Then 25 lb DB bench x15, 40 lb DB bench x10. Do NOT skip this.', sets:4, fields:['Weight'] },
   { id:'bench', name:'DB Bench Press', target:'3×10–15', icon:'💪', section:'PUSH', how:'Elbows ~45°, press up and slightly in, lower for 3 seconds. Gym DBs jump 60 → 80, so build the 60s to 12–15 on every set with slow lowering (goal: 60 × 12 all sets by Feb 1), then move to barbell bench.', sets:3, fields:['Reps','Weight'] },
-  { id:'cable_row', name:'Cable Row', target:'3×10–12', icon:'🏊', section:'PULL', how:'Seated, neutral grip handle, pull to lower sternum. Start the pull with your back, not your arms. Pause 1 sec at the squeeze. Cable numbers only compare to this same machine.', sets:3, fields:['Reps','Weight'] },
+  { id:'cable_row', name:'Seated Row Machine', target:'3×10–12', icon:'🏊', section:'PULL', how:'Chest against the pad, neutral grip. Pull the handles to your lower ribs, squeeze shoulder blades together, pause 1 sec. Start the pull with your back, not your arms. Machine numbers only compare to this same machine.', sets:3, fields:['Reps','Weight'] },
   { id:'shoulder_press', name:'DB Shoulder Press', target:'3×10–12', icon:'🏋️', section:'PUSH', how:'Seated, DBs at ear level, press overhead without flaring elbows forward. Goes 3rd, while you are fresh. Working at 35s: get 12 on all sets, then go up.', sets:3, fields:['Reps','Weight'] },
   { id:'lat_pulldown', name:'Lat Pulldown', target:'3×10–12', icon:'⬇️', section:'PULL', how:'Grip just outside shoulders, chest up, pull the bar to upper chest, elbows down and back. Slow on the way up. Builds toward the 10 pull-up goal.', sets:3, fields:['Reps','Weight'] },
   { id:'incline', name:'Incline DB Press', target:'3×8–12', icon:'📐', section:'PUSH', how:'Bench at 30–45°. Press from upper chest, control the lowering. Working at 45s. Skip on short days.', sets:3, fields:['Reps','Weight'] },
   { id:'chest_press_machine', name:'Chest Press Machine', target:'3×10–12', icon:'🔩', section:'PUSH', how:'Seat so handles line up with mid-chest. Press out without locking elbows, 2–3 sec back. Good place to push close to failure safely. Skip on short days.', sets:3, fields:['Reps','Weight'] },
-  { id:'rope_pushdown', name:'Triceps Rope Pushdown', target:'3×12–15', icon:'🦾', section:'ARMS', how:'Cable high, rope attachment. Elbows pinned at your sides, push down and spread the rope at the bottom. Superset with cable curls.', sets:3, fields:['Reps','Weight'] },
-  { id:'cable_curl', name:'Cable Curl (Bar)', target:'3×12–15', icon:'💪', section:'ARMS', how:'Cable low, straight bar, both arms. Elbows stay at your sides, no swinging. Superset with rope pushdowns.', sets:3, fields:['Reps','Weight'] },
+  { id:'cable_fly_hl', name:'High-to-Low Cable Fly', target:'3×12–15', icon:'🦋', section:'PUSH', how:'For the lower, outer chest. Pulleys set high, one step forward, slight bend in the elbows. Sweep your hands down and together toward your belt, squeeze 1 sec, return slowly to a full stretch. Light weight. If the dip machine is free, assisted dips 3×8–12 hit the same area.', sets:3, fields:['Reps','Weight'] },
+  { id:'tri_gym', group:'Triceps', icon:'🦾', section:'ARMS', sets:3, fields:['Reps','Weight'], options:[
+    { id:'rope_pushdown', name:'Triceps Rope Pushdown', target:'3×12–15', how:'Cable high, rope attachment. Elbows pinned at your sides, push down and spread the rope at the bottom.' },
+    { id:'oh_cable_ext', name:'Overhead Cable Extension', target:'3×12', how:'Rope on a low or mid cable, face away, hands behind your head. Elbows point forward and stay put, straighten your arms overhead. Big stretch on the long head.' },
+    { id:'dip_machine', name:'Assisted Dips / Dip Machine', target:'3×8–12', how:'Lean slightly forward, lower until upper arms are about parallel, press up. Also works the lower chest.' },
+  ] },
+  { id:'bi_gym', group:'Biceps', icon:'💪', section:'ARMS', sets:3, fields:['Reps','Weight'], options:[
+    { id:'cable_curl', name:'Cable Curl (Bar)', target:'3×12–15', how:'Cable low, straight bar, both arms. Elbows stay at your sides, no swinging.' },
+    { id:'bicep', name:'DB Curls', target:'3×10–12', how:'Both arms or alternating. Full turn of the wrist at the top, slow on the way down.' },
+    { id:'hammer', name:'Hammer Curls', target:'3×10–12', how:'Thumbs up the whole time. Works the forearm and the outer arm along with the biceps.' },
+    { id:'preacher_machine', name:'Preacher Curl Machine', target:'3×10–12', how:'Armpits snug to the pad, full stretch at the bottom without bouncing, squeeze at the top.' },
+  ] },
   { id:'face_pull', name:'Face Pulls', target:'3×15', icon:'🎯', section:'ARMS', how:'Cable at face height, rope attachment. Pull to ears, elbows high and wide, thumbs back. Keeps shoulders healthy with all the pressing.', sets:3, fields:['Reps','Weight'] },
   { id:'plank_u', name:'Plank', target:'2×45–60 sec', icon:'🧱', section:'CORE', how:'Forearms down, body straight, squeeze glutes and brace. Stop the set when your hips start to sag.', sets:2, fields:['Time (sec)'] },
 ];
@@ -650,11 +675,20 @@ const UPPER_HOME = [
   { id:'db_bench_h', name:'DB Bench Press', target:'3×12–15', icon:'💪', section:'PUSH', how:'52.5s are the heaviest at home, so make them harder: 3 seconds down, 1 second pause on the chest. Aim for 15 on every set.', sets:3, fields:['Reps','Weight'] },
   { id:'single_row_h', name:'Single Arm DB Row', target:'3×10–12 each', icon:'💪', section:'PULL', how:'Knee and hand on the bench. Full stretch at the bottom, pull to your hip, pause 1 sec at the top. Working at 50–52.5.', sets:3, fields:['Reps','Weight'] },
   { id:'db_shoulder_h', name:'DB Shoulder Press', target:'3×10–12', icon:'🏋️', section:'PUSH', how:'Seated on your bench, DBs at ear level, press overhead. Goes 3rd. Working at 35s: get 12 on all sets, then go up.', sets:3, fields:['Reps','Weight'] },
-  { id:'decline_h', name:'Decline DB Press', target:'3×10–12', icon:'📉', section:'PUSH', how:'Bench set to decline. Press from lower chest, control the lowering, no bounce. Working at 50s.', sets:3, fields:['Reps','Weight'] },
+  { id:'decline_h', name:'Decline DB Press', target:'3×10–12', icon:'📉', section:'PUSH', how:'Your best home move for the lower, outer chest. Bench set to decline, press from lower chest, control the lowering, no bounce. Working at 50s.', sets:3, fields:['Reps','Weight'] },
   { id:'incline_h', name:'Incline DB Press', target:'3×10–12', icon:'📐', section:'PUSH', how:'Bench at incline. Press from upper chest, slow lowering. Skip on short days.', sets:3, fields:['Reps','Weight'] },
   { id:'pushups_h', name:'Push-Ups', target:'2×max', icon:'🙌', section:'PUSH', how:'Last push move. Body straight, chest to a fist off the floor. Stop 1–2 reps before failure. Builds toward the 100 push-up challenge.', sets:2, fields:['Reps'] },
-  { id:'bicep_h', name:'Bicep Curls', target:'3×12', icon:'💪', section:'ARMS', how:'Both arms or alternating. Full turn of the wrist at the top, no swinging. Superset with kickbacks.', sets:3, fields:['Reps','Weight'] },
-  { id:'tricep_h', name:'Tricep Kickbacks', target:'3×12', icon:'🦾', section:'ARMS', how:'Hinge forward, upper arm parallel to floor. Straighten the arm fully behind you, squeeze at the end.', sets:3, fields:['Reps','Weight'] },
+  { id:'bi_home', group:'Biceps', icon:'💪', section:'ARMS', sets:3, fields:['Reps','Weight'], options:[
+    { id:'bicep_h', name:'Bicep Curls', target:'3×12', how:'Both arms or alternating. Full turn of the wrist at the top, no swinging.' },
+    { id:'hammer_h', name:'Hammer Curls', target:'3×10–12', how:'Thumbs up the whole time. Works the forearm and the outer arm along with the biceps.' },
+    { id:'incline_curl_h', name:'Incline DB Curls', target:'3×10–12', how:'Lie back on the bench at an incline, arms hanging straight down. Curl without letting the elbows drift forward. Big stretch, lighter weight.' },
+  ] },
+  { id:'tri_home', group:'Triceps', icon:'🦾', section:'ARMS', sets:3, fields:['Reps','Weight'], options:[
+    { id:'tricep_h', name:'Tricep Kickbacks', target:'3×12', how:'Hinge forward, upper arm parallel to floor. Straighten the arm fully behind you, squeeze at the end.' },
+    { id:'oh_db_ext_h', name:'Overhead DB Extension', target:'3×12', how:'One DB held overhead with both hands. Elbows point forward and stay close, lower behind your head, straighten fully.' },
+    { id:'close_grip_h', name:'Close-Grip DB Press', target:'3×10–12', how:'DBs pressed together over your chest, elbows tucked. Triceps and lower chest together.' },
+    { id:'bench_dips_h', name:'Bench Dips', target:'3×max', how:'Hands on the bench edge behind you, feet out front. Lower until elbows are about 90°, press up. Bend your knees to make it easier.', fields:['Reps'] },
+  ] },
   { id:'swiss_plank', name:'Swiss Ball Plank', target:'2×45–60 sec', icon:'⚽', section:'CORE', how:'Forearms on the Swiss ball, body straight. Control any ball movement with your core.', sets:2, fields:['Time (sec)'] },
 ];
 
@@ -663,12 +697,11 @@ const LOWER_GYM = [
   { id:'glute_bridge', name:'Glute Bridges', target:'2×15 bodyweight', icon:'🍑', section:'ACTIVATION', how:'Lie on back, knees bent, feet flat. Drive hips up, squeeze glutes hard at top, hold 1 sec. Do these before any squat or press work.', sets:2, fields:['Reps'] },
   // COMPOUND
   { id:'leg_press', name:'Leg Press', target:'3×10–12', icon:'🔩', section:'COMPOUND', how:'Main lift of the day. Feet hip-width, middle of the plate. Lower until knees are about 90°, stopping before your low back peels off the pad. Press through heels, do not lock knees. Get 12 on all sets, then add weight. If the left hip is cranky, use a shorter range.', sets:3, fields:['Reps','Weight'] },
-  { id:'goblet', name:'DB Goblet Squat', target:'3×10–12', icon:'🏆', section:'COMPOUND', how:'Hold DB at chest, elbows inside knees. Sit down, chest up, 2-second pause at the bottom. 52.5 at home; at the gym move to 60 once 52.5 with the pause is easy.', sets:3, fields:['Reps','Weight'] },
   { id:'rdl', name:'DB Romanian Deadlift', target:'3×10–12', icon:'🏋️', section:'COMPOUND', how:'Hip hinge, soft knees, DBs slide down your legs. Feel the hamstring stretch, drive hips forward to stand. Flat back. Working at 52.5–60.', sets:3, fields:['Reps','Weight'] },
-  { id:'split_squat', name:'DB Split Squat', target:'3×10 each leg', icon:'🦵', section:'COMPOUND', how:'Rear foot on bench. Front shin stays vertical, drive through front heel. Skip when your left hip is cranky and do an extra set of glute bridges instead.', sets:3, fields:['Reps','Weight'] },
   // ISOLATION
+  { id:'leg_ext', name:'Leg Extension', target:'3×12–15', icon:'🦵', section:'ISO', how:'With squats out on gym days, this is your second quad move after leg press. Slow up, 1 sec squeeze at the top, 3 seconds down. Go lighter if your knees complain.', sets:3, fields:['Reps','Weight'] },
   { id:'leg_curl', name:'Leg Curl Machine', target:'3×12', icon:'🦵', section:'ISO', how:'Curl heels toward glutes, pause at top, 3 seconds down.', sets:3, fields:['Reps','Weight'] },
-  { id:'calf', name:'Single-Leg Calf Raise', target:'3×12–15 each', icon:'⬆️', section:'ISO', how:'One foot on a step, hold a DB on the same side. Full stretch at the bottom, 1 sec squeeze at the top.', sets:3, fields:['Reps','Weight'] },
+  { id:'calf', name:'Calf Raises', target:'3×15–20', icon:'⬆️', section:'ISO', how:'Both legs, on the calf machine or a step holding DBs. Full stretch at the bottom, 1 sec squeeze at the top.', sets:3, fields:['Reps','Weight'] },
   // CORE/GOLF
   { id:'cable_chop_hl2', name:'Cable Chop High→Low', target:'3×12 each side', icon:'⛳', section:'CORE/GOLF', how:'Cable high, rotate diagonally down to opposite hip. Turn from the torso, not the arms. Mirrors the downswing. Both sides.', sets:3, fields:['Reps','Weight'] },
   { id:'cable_chop_lh', name:'Cable Chop Low→High', target:'3×12 each side', icon:'⛳', section:'CORE/GOLF', how:'Cable at floor, rotate diagonally up and across. Mirrors the backswing load. Both sides.', sets:3, fields:['Reps','Weight'] },
@@ -684,7 +717,7 @@ const LOWER_HOME = [
   { id:'rdl_h', name:'DB Romanian Deadlift', target:'3×10–12', icon:'🏋️', section:'COMPOUND', how:'Both DBs, hinge from the hip, full hamstring stretch, flat back. 52.5s; add a 3-second lowering when 12 is easy.', sets:3, fields:['Reps','Weight'] },
   { id:'split_squat_h', name:'DB Split Squat', target:'3×10 each leg', icon:'🦵', section:'COMPOUND', how:'Rear foot on the couch. Front shin vertical, drive through front heel. Working at 25s. Skip when your left hip is cranky and do an extra set of glute bridges instead.', sets:3, fields:['Reps','Weight'] },
   // ISOLATION
-  { id:'calf_h', name:'Single-Leg Calf Raise', target:'3×12–15 each', icon:'⬆️', section:'ISO', how:'One foot on a step, hold a DB on the same side. Full stretch at the bottom, 1 sec squeeze at the top. Harder than two-leg raises with 45s.', sets:3, fields:['Reps','Weight'] },
+  { id:'calf_h', name:'Calf Raises (Stair)', target:'3×20', icon:'⬆️', section:'ISO', how:'Both legs on the stair edge, a DB in each hand (45s). Full stretch at the bottom, 1 sec squeeze at the top. When 20 gets easy, take 3 seconds on the way down.', sets:3, fields:['Reps','Weight'] },
   // CORE/GOLF
   { id:'dead_bug_h', name:'Dead Bug', target:'3×10 each side', icon:'🐛', section:'CORE/GOLF', how:'On your back, arms up, knees at 90°. Slowly lower opposite arm and leg without touching the floor. Lower back pressed down the whole time.', sets:3, fields:['Reps'] },
   { id:'band_chop_hl', name:'Band Chop High→Low', target:'3×12 each side', icon:'⛳', section:'CORE/GOLF', how:'Anchor band high. Rotate diagonally down to the opposite hip. Downswing pattern. Keep these even on short days.', sets:3, fields:['Reps'] },
@@ -735,6 +768,31 @@ const TRAINING_PHASES = [
   { start:'2027-08-18', end:'2027-08-22', phase:'Aug 18 (tentative)', label:'GNGE', desc:'Morning mobility every day. Hydrate hard on any double-round day.' },
 ];
 
+// Daily line on Today, rotates by date
+const DAILY_LINES = [
+  'Six up with one round to go. Finish it this time.',
+  'Saturday at GNGE is won in December.',
+  'Tired legs make bad swings. Build the engine now.',
+  'Bogey is fine. A 10 is not.',
+  'Accelerate through every chip.',
+  'Nobody remembers who led after two rounds.',
+  'Do the boring work. Win the last round.',
+  'Center of the green. Every time.',
+  'Lower waist, higher VO2, more swings left on day three.',
+  'Commit to the shot or step off it.',
+  'One more rep is one more good swing in August.',
+  'Play more golf in July than you did last summer.',
+];
+const GNGE_RULES = [
+  'Never make a 10. Take the drop, take the bogey.',
+  '3-wood on the penal tees.',
+  'No hero recoveries. Get it back in play.',
+  'Aim for the center of the green.',
+  'Lag putts for speed first.',
+  'Full pre-shot routine on every shot.',
+  'Show up golf-fit: real practice and rounds in the weeks before.',
+];
+
 // Weekly plan, Sun → Sat
 const WEEK_PLAN = ['Zone 2','Lower','Upper','Intervals','Lower','Upper','Zone 2'];
 const CARDIO_PLAN = {
@@ -783,6 +841,11 @@ function renderToday() {
   const dayType = WEEK_PLAN[now.getDay()];
   const badgeMap = { Upper:'badge-upper', Lower:'badge-lower', Intervals:'badge-cardio', 'Zone 2':'badge-cardio', Rest:'badge-rest' };
   document.getElementById('day-badge-wrap').innerHTML = `<div class="day-type-badge ${badgeMap[dayType]}">${dayType} Day</div>`;
+
+  // Motivation
+  const dayNum = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(2026, 0, 1)) / 86400000);
+  document.getElementById('daily-line').textContent = DAILY_LINES[((dayNum % DAILY_LINES.length) + DAILY_LINES.length) % DAILY_LINES.length];
+  document.getElementById('gnge-rules').innerHTML = GNGE_RULES.map(r => `<div style="font-size:13px;line-height:1.4;padding:8px 10px;background:var(--surface2);border-radius:var(--radius-sm);">⛳ ${r}</div>`).join('');
 
   // Countdown
   const diff = Math.ceil((TOURNAMENT_DATE - now) / 86400000);
@@ -849,9 +912,32 @@ function selectLocation(loc) {
   renderWorkouts();
 }
 
+function getRawList(day, loc) {
+  if (day === 'upper') return loc === 'gym' ? UPPER_GYM : UPPER_HOME;
+  return loc === 'gym' ? LOWER_GYM : LOWER_HOME;
+}
+
+// Exercises with options (arm days) resolve to the option picked for today.
+function resolveList(list, day, loc) {
+  return list.map(ex => {
+    if (!ex.options) return ex;
+    const choice = (state.armChoice || {})[`${day}_${loc}_${ex.id}`];
+    const opt = ex.options.find(o => o.id === choice) || ex.options[0];
+    return Object.assign({}, ex, opt, { groupId: ex.id });
+  });
+}
+
 function getExerciseList() {
-  if (state.selectedDay === 'upper') return state.selectedLocation === 'gym' ? UPPER_GYM : UPPER_HOME;
-  return state.selectedLocation === 'gym' ? LOWER_GYM : LOWER_HOME;
+  return resolveList(getRawList(state.selectedDay, state.selectedLocation), state.selectedDay, state.selectedLocation);
+}
+
+function chooseVariant(groupId, optId) {
+  if (!state.armChoice) state.armChoice = {};
+  state.armChoice[`${state.selectedDay}_${state.selectedLocation}_${groupId}`] = optId;
+  saveState();
+  renderWorkouts();
+  const card = document.getElementById('ec_' + optId);
+  if (card) card.classList.add('open');
 }
 
 function renderWorkouts() {
@@ -862,7 +948,7 @@ function renderWorkouts() {
   if (state.selectedDay === 'upper') {
     html += `<div class="warm-up-banner">⚠️ <strong>Shoulder warm-up is mandatory</strong> — band pull-aparts, band externals, arm circles, then 25lb×15 and 40lb×10 bench before any working sets.</div>`;
   } else {
-    html += `<div class="warm-up-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3);color:var(--green);">🍑 <strong>Glute bridges first.</strong> 2×15 bodyweight before any squat or press work. Left hip cranky? Skip split squats and add a set of bridges. Short on time? Keep the chops and Pallof press.</div>`;
+    html += `<div class="warm-up-banner" style="background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3);color:var(--green);">🍑 <strong>Glute bridges first.</strong> 2×15 bodyweight before any squat or press work. At the gym, leg press replaces goblet and split squats. At home, skip split squats if the left hip is cranky and add a set of bridges. Short on time? Keep the chops and Pallof press.</div>`;
   }
 
   exercises.forEach(ex => {
@@ -920,6 +1006,8 @@ function exerciseCardHTML(ex, key, saved) {
       <div class="exercise-chevron">▼</div>
     </div>
     <div class="exercise-body">
+      ${ex.groupId ? `<div style="margin-top:10px;font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;">${ex.group}: pick today's</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${getRawList(state.selectedDay, state.selectedLocation).find(g => g.id === ex.groupId).options.map(o => `<button onclick="chooseVariant('${ex.groupId}','${o.id}')" style="padding:6px 10px;border-radius:16px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${o.id === ex.id ? 'var(--accent)' : 'var(--border)'};background:${o.id === ex.id ? 'rgba(79,142,247,.2)' : 'var(--surface2)'};color:var(--text);">${o.name}</button>`).join('')}</div>` : ''}
       <div class="exercise-how-to">${ex.how}</div>
       ${setsHTML}
     </div>
@@ -1078,6 +1166,13 @@ function loadWorkoutForEdit(index) {
   // Set notes
   document.getElementById('workout-notes-input').value = w.notes || '';
 
+  // Pick the arm options that were logged in this workout
+  if (!state.armChoice) state.armChoice = {};
+  getRawList(state.selectedDay, state.selectedLocation).forEach(g => {
+    if (!g.options) return;
+    const hit = g.options.find(o => (w.summary || []).some(s => s.name === o.name));
+    if (hit) state.armChoice[`${state.selectedDay}_${state.selectedLocation}_${g.id}`] = hit.id;
+  });
   // Load each exercise's saved sets into workoutSets so renderWorkouts picks them up
   const exercises = getExerciseList();
   exercises.forEach(ex => {
