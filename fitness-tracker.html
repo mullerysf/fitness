@@ -230,6 +230,13 @@
 
       <div id="day-badge-wrap"></div>
 
+      <!-- 2027 goals, kept front and center -->
+      <div class="card" style="border-color:rgba(79,142,247,.4);background:linear-gradient(135deg,rgba(79,142,247,.12),var(--surface));">
+        <div class="card-title" style="color:var(--accent);">2027 Goals</div>
+        <div id="goals-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px;">Log waist and VO2 max on the Progress tab to move the bars.</div>
+      </div>
+
       <!-- Countdown teaser -->
       <div class="card" id="brainerd-mini" style="background: linear-gradient(135deg,rgba(34,197,94,.12),rgba(79,142,247,.08)); border-color: rgba(34,197,94,.3);">
         <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -543,11 +550,6 @@
       </div>
 
       <div class="card">
-        <div class="card-title">2027 Goals</div>
-        <div id="goals-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-      </div>
-
-      <div class="card">
         <div class="card-title">Sync</div>
         <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:8px;">Workouts auto-sync to Google Sheets when logged. Body stats and workout history can also be manually synced below.</div>
         <div class="sync-row" style="border:none;margin-top:0;padding-top:0;">
@@ -648,7 +650,7 @@ function saveState() {
 // ── DATA ─────────────────────────────────────────────────────────────
 const UPPER_GYM = [
   { id:'warmup', name:'Shoulder Warm-Up', target:'Required', icon:'🔥', section:'WARM-UP', how:'Band pull-aparts x15, band external rotations x15, arm circles x10 each direction. Then 25 lb DB bench x15, 40 lb DB bench x10. Do NOT skip this.', sets:4, fields:['Weight'] },
-  { id:'bench', name:'DB Bench Press', target:'3×10–15', icon:'💪', section:'PUSH', how:'Elbows ~45°, press up and slightly in, lower for 3 seconds. Gym DBs jump 60 → 80, so build the 60s to 12–15 on every set with slow lowering (goal: 60 × 12 all sets by Feb 1), then move to barbell bench.', sets:3, fields:['Reps','Weight'] },
+  { id:'bench', name:'DB Bench Press', target:'3×10–15', icon:'💪', section:'PUSH', how:'Elbows ~45°, press up and slightly in, lower for 3 seconds. Gym DBs jump 60 → 80 and there is no barbell, so build the 60s to 15 on every set with slow lowering (goal: by Mar 1), then start working sets with the 80s.', sets:3, fields:['Reps','Weight'] },
   { id:'cable_row', name:'Seated Row Machine', target:'3×10–12', icon:'🏊', section:'PULL', how:'Chest against the pad, neutral grip. Pull the handles to your lower ribs, squeeze shoulder blades together, pause 1 sec. Start the pull with your back, not your arms. Machine numbers only compare to this same machine.', sets:3, fields:['Reps','Weight'] },
   { id:'shoulder_press', name:'DB Shoulder Press', target:'3×10–12', icon:'🏋️', section:'PUSH', how:'Seated, DBs at ear level, press overhead without flaring elbows forward. Goes 3rd, while you are fresh. Working at 35s: get 12 on all sets, then go up.', sets:3, fields:['Reps','Weight'] },
   { id:'lat_pulldown', name:'Lat Pulldown', target:'3×10–12', icon:'⬇️', section:'PULL', how:'Grip just outside shoulders, chest up, pull the bar to upper chest, elbows down and back. Slow on the way up. Builds toward the 10 pull-up goal.', sets:3, fields:['Reps','Weight'] },
@@ -841,6 +843,8 @@ function renderToday() {
   const dayType = WEEK_PLAN[now.getDay()];
   const badgeMap = { Upper:'badge-upper', Lower:'badge-lower', Intervals:'badge-cardio', 'Zone 2':'badge-cardio', Rest:'badge-rest' };
   document.getElementById('day-badge-wrap').innerHTML = `<div class="day-type-badge ${badgeMap[dayType]}">${dayType} Day</div>`;
+
+  renderGoals();
 
   // Motivation
   const dayNum = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(2026, 0, 1)) / 86400000);
@@ -1578,15 +1582,14 @@ function updateMentalReadiness(val) {
 }
 
 // ── GOALS ────────────────────────────────────────────────────────────
-// Targets set Dec 2026. Starting points: waist 36" and 192.5 lb (Dec 4), VO2 max ~40, 4 pull-ups (Oct).
+// Targets set Dec 2026. Starting points: waist 36" and 192.5 lb (Dec 4), VO2 max 42.1 (Dec 10), 4 pull-ups (Oct).
 const GOALS = [
   { label:'Waist', unit:'"', stat:'waist', start:36, lowerIsBetter:true,
     steps:[ { by:'2027-03-31', target:35 }, { by:'2027-06-30', target:34.5 } ] },
-  { label:'VO2 max', unit:'', stat:'vo2', start:40, lowerIsBetter:false,
-    steps:[ { by:'2027-03-31', target:43 }, { by:'2027-06-30', target:45 }, { by:'2027-08-18', target:47 } ] },
+  { label:'VO2 max', unit:'', stat:'vo2', start:42.1, lowerIsBetter:false,
+    steps:[ { by:'2027-03-31', target:44 }, { by:'2027-06-30', target:46 }, { by:'2027-08-18', target:48 } ] },
   { label:'Pull-ups', note:'10 strict reps by Jun 30 (4 in Oct). Test once a month and put it in workout notes.' },
-  { label:'DB bench', note:'60s for 12 reps on every set by Feb 1, then move to barbell bench.' },
-  { label:'GNGE', note:'Aug 18, 2027 (tentative). Golf phase starts Jul 1.' },
+  { label:'DB bench', note:'60s for 15 reps on every set by Mar 1. Then start the 80s: 5 reps on the first set by Jun 30.' },
 ];
 
 function latestStat(key) {
@@ -1627,7 +1630,6 @@ function renderGoals() {
 
 // ── PROGRESS ─────────────────────────────────────────────────────────
 function renderProgress() {
-  renderGoals();
   const stats = state.bodyStats;
   if (stats.length > 0) {
     const latest = stats[stats.length - 1];
