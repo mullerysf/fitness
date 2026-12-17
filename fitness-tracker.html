@@ -220,6 +220,10 @@
 
 <div id="app">
   <div id="scroll-area">
+    <div id="unsent-banner" style="display:none;margin:12px 16px 0;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--yellow);font-weight:600;line-height:1.4;">
+      ⚠️ <span id="unsent-text">Workout changes haven't reached your sheet yet.</span>
+      <span onclick="syncToSheets()" style="text-decoration:underline;cursor:pointer;margin-left:4px;">Send now</span>
+    </div>
 
     <!-- TODAY TAB -->
     <div id="tab-today" class="tab-panel active">
@@ -308,7 +312,7 @@
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <div style="flex:1;min-width:140px;">
             <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Workout Date</div>
-            <input type="date" id="workout-date-input" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:14px;padding:8px 10px;font-family:Inter,sans-serif;" />
+            <input type="date" id="workout-date-input" onchange="if (findLiveEntryIndex(state.selectedDay, state.selectedLocation) >= 0) autoSaveDraft()" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:14px;padding:8px 10px;font-family:Inter,sans-serif;" />
           </div>
         </div>
       </div>
@@ -326,10 +330,11 @@
 
       <div class="card" style="margin-top:4px;">
         <div class="card-title">Workout Notes</div>
-        <input type="text" id="workout-notes-input" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:14px;padding:10px 12px;font-family:Inter,sans-serif;" placeholder="e.g. felt strong, new PR on bench" />
+        <input type="text" id="workout-notes-input" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:14px;padding:10px 12px;font-family:Inter,sans-serif;" placeholder="e.g. felt strong, new PR on bench" oninput="saveDraftNotes(this.value)" />
       </div>
 
-      <button class="log-btn" id="complete-workout-btn" onclick="completeWorkout()" style="margin-bottom:20px;">Mark Workout Complete ✓</button>
+      <button class="log-btn" id="complete-workout-btn" onclick="completeWorkout()" style="margin-bottom:6px;">Mark Workout Complete ✓</button>
+      <div id="save-status" style="font-size:12px;color:var(--muted);text-align:center;min-height:16px;margin-bottom:20px;line-height:1.4;"></div>
 
       <div class="card" style="margin-bottom:20px;">
         <div class="card-title">Workout History</div>
@@ -551,7 +556,7 @@
 
       <div class="card">
         <div class="card-title">Sync</div>
-        <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:8px;">Workouts auto-sync to Google Sheets when logged. Body stats and workout history can also be manually synced below.</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:8px;">Workouts save to Google Sheets as you log each set, about 15 seconds after you stop typing, and again when you leave the app. Tap Sync to send everything now.</div>
         <div class="sync-row" style="border:none;margin-top:0;padding-top:0;">
           <div class="sync-status" id="sync-status">Not synced to Google Sheets</div>
           <button class="sync-btn" onclick="syncToSheets()">Sync ↑</button>
@@ -611,6 +616,9 @@ function defaultState() {
     workoutSets: {},
     armChoice: {},
     workoutHistory: [],
+    draftNotes: '',
+    unsentSince: null,
+    lastSentAt: null,
     bodyStats: [],
     complianceNotes: '',
     lastSessionWeights: {},
@@ -631,6 +639,9 @@ function loadState() {
     // Reset daily items if new day
     const fresh = defaultState();
     if (saved.lastResetDate !== fresh.lastResetDate) {
+      // A workout left in progress yesterday stays in history as a finished workout
+      (saved.workoutHistory || []).forEach(w => { if (w.draft) finalizeDraft(saved, w); });
+      saved.draftNotes = '';
       saved.anchors = fresh.anchors;
       saved.protocol = fresh.protocol;
       saved.supplements = fresh.supplements;
@@ -966,6 +977,7 @@ function renderWorkouts() {
     html += exerciseCardHTML(ex, key, saved);
   });
   document.getElementById('exercise-list').innerHTML = html;
+  renderSaveStatus();
 }
 
 function exerciseCardHTML(ex, key, saved) {
@@ -1034,6 +1046,7 @@ function autoFillFromSetOne(key, field, val, totalSets) {
     }
   }
   saveState();
+  autoSaveDraft();
 }
 
 function toggleExercise(id) {
@@ -1044,6 +1057,7 @@ function saveSet(key, field, val) {
   if (!state.workoutSets[key]) state.workoutSets[key] = {};
   state.workoutSets[key][field] = val;
   saveState();
+  autoSaveDraft();
 }
 
 function toggleWarmup(key) {
@@ -1125,25 +1139,30 @@ function completeWorkout() {
     entry.exercises = exercises.length;
     entry.summary = summary;
     entry.notes = notesVal;
+    delete entry.draft; delete entry.rawSets;
     showToast('Workout updated ✓');
     cancelEditWorkout();
   } else {
-    const entry = {
-      id: Date.now(),
+    const liveIdx = findLiveEntryIndex(state.selectedDay, state.selectedLocation);
+    const entry = liveIdx >= 0 ? state.workoutHistory[liveIdx] : { id: Date.now() };
+    Object.assign(entry, {
       date: workoutDate.toISOString(),
       type: state.selectedDay,
       location: state.selectedLocation,
       exercises: exercises.length,
       summary: summary,
       notes: notesVal
-    };
-    state.workoutHistory.unshift(entry);
+    });
+    delete entry.draft; delete entry.rawSets;
+    if (liveIdx < 0) state.workoutHistory.unshift(entry);
+    state.draftNotes = '';
     document.getElementById('complete-workout-btn').textContent = '✓ Workout Logged!';
     document.getElementById('complete-workout-btn').classList.add('logged');
     showToast('Workout logged! 💪');
     document.getElementById('workout-notes-input').value = '';
   }
 
+  markUnsent();
   saveState();
   if (state.scriptUrl) syncToSheets();
   renderWorkouts(); // re-render so inputs pre-populate from lastSession
@@ -1230,13 +1249,32 @@ function cancelEditWorkout() {
     const key = `${state.selectedDay}_${state.selectedLocation}_${ex.id}`;
     delete state.workoutSets[key];
   });
+  // If a workout is in progress for this day and place, put its sets back
+  const live = state.workoutHistory.find(w => w.draft && w.type === state.selectedDay && w.location === state.selectedLocation);
+  if (live && live.rawSets) {
+    Object.keys(live.rawSets).forEach(k => { state.workoutSets[k] = Object.assign({}, live.rawSets[k]); });
+    document.getElementById('workout-notes-input').value = live.notes || '';
+  }
   saveState();
   renderWorkouts();
 }
 
 function deleteWorkoutFromTrain(index) {
   if (!confirm('Delete this workout entry?')) return;
+  const gone = state.workoutHistory[index];
+  if (gone && gone.draft) {
+    // Deleting the workout in progress also clears what was typed for it
+    getRawList(gone.type, gone.location).forEach(ex => {
+      (ex.options || [ex]).forEach(o => { delete state.workoutSets[`${gone.type}_${gone.location}_${o.id}`]; });
+    });
+    if (gone.type === state.selectedDay && gone.location === state.selectedLocation) {
+      state.draftNotes = '';
+      document.getElementById('workout-notes-input').value = '';
+      renderWorkouts();
+    }
+  }
   state.workoutHistory.splice(index, 1);
+  markUnsent();
   saveState();
   if (editingWorkoutIndex === index) cancelEditWorkout();
   renderTrainHistory();
@@ -1261,7 +1299,7 @@ function renderTrainHistory() {
           <div style="display:flex;justify-content:space-between;align-items:flex-start;">
             <div style="flex:1;cursor:pointer;" onclick="loadWorkoutForEdit(${i})">
               <div class="history-date">${new Date(w.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</div>
-              <div class="history-title">${w.type === 'upper' ? 'Upper' : 'Lower'} Day · ${w.location === 'gym' ? 'Gym 🏋️' : 'Home 🏠'}</div>
+              <div class="history-title">${w.type === 'upper' ? 'Upper' : 'Lower'} Day · ${w.location === 'gym' ? 'Gym 🏋️' : 'Home 🏠'}${w.draft ? ' <span style="font-size:11px;color:var(--yellow);font-weight:600;">· in progress, saving as you go</span>' : ''}</div>
               ${summaryHTML}
               ${notesHTML}
             </div>
@@ -1685,9 +1723,164 @@ function saveScriptUrl() {
   showToast('URL saved ✓');
 }
 
+// ── AUTO-SAVE ────────────────────────────────────────────────────────
+// Every set you type goes into a workout marked "in progress" in your
+// history, and that history goes to the sheet about 15 seconds after you stop
+// typing and again when you leave the app. "Finish Workout" just marks it done.
+// A workout left in progress is kept as finished the next day.
+const AUTO_SYNC_DELAY = 15000;
+let autoSyncTimer = null;
+
+function findLiveEntryIndex(type, loc) {
+  return state.workoutHistory.findIndex(w => w.draft && w.type === type && w.location === loc);
+}
+
+function workoutDateFromInput() {
+  const v = document.getElementById('workout-date-input').value;
+  return v ? new Date(v + 'T12:00:00') : new Date();
+}
+
+// Sets for exercises you've typed into. Within one of those, a set you
+// didn't retype keeps last session's number, the same as Mark Complete does.
+function buildDraftSummary() {
+  const summary = [];
+  const raw = {};
+  getExerciseList().forEach(ex => {
+    if (ex.fields.includes('Done')) return;
+    const key = `${state.selectedDay}_${state.selectedLocation}_${ex.id}`;
+    const typed = state.workoutSets[key] || {};
+    const touched = Object.keys(typed).some(k => k !== 'done' && String(typed[k]).trim() !== '');
+    if (!touched) return;
+    const last = (state.lastSessionWeights && state.lastSessionWeights[key]) || {};
+    const val = f => (typed[f] !== undefined && typed[f] !== '') ? typed[f] : (typed[f] === '' ? '' : (last[f] || ''));
+    const lines = [];
+    raw[key] = {};
+    for (let i = 1; i <= ex.sets; i++) {
+      const reps = val(`s${i}_Reps`), wt = val(`s${i}_Weight`), time = val(`s${i}_Time (sec)`);
+      if (wt) raw[key][`s${i}_Weight`] = wt;
+      if (reps) raw[key][`s${i}_Reps`] = reps;
+      if (wt && reps) lines.push(`${reps}×${wt}lb`);
+      else if (wt) lines.push(`×${wt}lb`);
+      else if (time) lines.push(`${time}s`);
+      else if (reps) lines.push(`${reps} reps`);
+    }
+    if (lines.length) summary.push({ name: ex.name, sets: lines.join(' | ') });
+  });
+  return { summary, raw, count: getExerciseList().length };
+}
+
+function autoSaveDraft() {
+  if (editingWorkoutIndex >= 0) return; // editing an old workout still uses Save Changes
+  const { summary, raw, count } = buildDraftSummary();
+  const idx = findLiveEntryIndex(state.selectedDay, state.selectedLocation);
+  if (!summary.length) {
+    if (idx >= 0) { state.workoutHistory.splice(idx, 1); markUnsent(); saveState(); renderTrainHistory(); }
+    renderSaveStatus();
+    return;
+  }
+  const entry = idx >= 0 ? state.workoutHistory[idx] : { id: Date.now(), draft: true, startedAt: Date.now() };
+  Object.assign(entry, {
+    date: workoutDateFromInput().toISOString(),
+    type: state.selectedDay,
+    location: state.selectedLocation,
+    exercises: count,
+    summary: summary,
+    notes: document.getElementById('workout-notes-input').value || state.draftNotes || '',
+    rawSets: raw,
+    updatedAt: Date.now()
+  });
+  if (idx < 0) state.workoutHistory.unshift(entry);
+  const btn = document.getElementById('complete-workout-btn');
+  if (btn.classList.contains('logged')) btn.classList.remove('logged');
+  markUnsent();
+  saveState();
+  renderTrainHistory();
+  renderSaveStatus();
+}
+
+function saveDraftNotes(val) {
+  if (editingWorkoutIndex >= 0) return;
+  state.draftNotes = val;
+  const idx = findLiveEntryIndex(state.selectedDay, state.selectedLocation);
+  if (idx >= 0) {
+    state.workoutHistory[idx].notes = val;
+    markUnsent();
+  }
+  saveState();
+}
+
+// Used when a new day starts: works on the saved object, before the app loads.
+function finalizeDraft(saved, w) {
+  if (!saved.lastSessionWeights) saved.lastSessionWeights = {};
+  Object.keys(w.rawSets || {}).forEach(k => { saved.lastSessionWeights[k] = w.rawSets[k]; });
+  delete w.draft; delete w.rawSets;
+}
+
+function markUnsent() {
+  if (!state.unsentSince) state.unsentSince = Date.now();
+  scheduleAutoSync();
+}
+
+function scheduleAutoSync(delay) {
+  clearTimeout(autoSyncTimer);
+  if (!state.scriptUrl) return;
+  autoSyncTimer = setTimeout(() => syncToSheets({ silent: true }), delay === undefined ? AUTO_SYNC_DELAY : delay);
+}
+
+function fmtTime(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function renderSaveStatus() {
+  const el = document.getElementById('save-status');
+  const btn = document.getElementById('complete-workout-btn');
+  const banner = document.getElementById('unsent-banner');
+  const live = findLiveEntryIndex(state.selectedDay, state.selectedLocation) >= 0;
+  if (btn && editingWorkoutIndex < 0 && !btn.classList.contains('logged')) {
+    btn.textContent = live ? 'Finish Workout ✓' : 'Mark Workout Complete ✓';
+  }
+  if (el) {
+    let msg = '';
+    if (editingWorkoutIndex >= 0) msg = '';
+    else if (!state.scriptUrl) msg = live ? 'Saved on this phone as you go. No sheet connected.' : '';
+    else if (state.unsentSince) msg = live ? 'Saved on this phone. Sending to your sheet shortly…' : 'Changes waiting to go to your sheet…';
+    else if (live && state.lastSentAt) msg = `✓ Sent to your sheet at ${fmtTime(state.lastSentAt)}. Tap Finish when you're done.`;
+    el.textContent = msg;
+  }
+  if (banner) {
+    // Only warn when a send is overdue (offline or failed), not during the normal 15 s wait
+    const overdue = state.scriptUrl && state.unsentSince && (Date.now() - state.unsentSince > 60000);
+    banner.style.display = overdue ? 'block' : 'none';
+    if (overdue) document.getElementById('unsent-text').textContent =
+      `Workout changes from ${fmtTime(state.unsentSince)} haven't reached your sheet yet.`;
+  }
+}
+
+function sendBeforeLeaving() {
+  if (state.scriptUrl && state.unsentSince && !syncInFlight) syncToSheets({ silent: true, keepalive: true });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { sendBeforeLeaving(); return; }
+  // Coming back: a new day starts fresh; otherwise retry anything unsent
+  if (state.lastResetDate !== todayKey()) { location.reload(); return; }
+  if (state.unsentSince) scheduleAutoSync(1500);
+  renderSaveStatus();
+});
+window.addEventListener('pagehide', sendBeforeLeaving);
+window.addEventListener('online', () => { if (state.unsentSince) scheduleAutoSync(1000); });
+setInterval(renderSaveStatus, 30000);
+
 // ── GOOGLE SHEETS SYNC ───────────────────────────────────────────────
-async function syncToSheets() {
-  if (!state.scriptUrl) { showToast('Add your Apps Script URL first'); return; }
+let syncInFlight = false;
+async function syncToSheets(opts) {
+  opts = opts || {};
+  const silent = !!opts.silent;
+  if (!state.scriptUrl) { if (!silent) showToast('Add your Apps Script URL first'); return false; }
+  if (syncInFlight) { scheduleAutoSync(3000); return false; }
+  clearTimeout(autoSyncTimer);
+  syncInFlight = true;
+  const marker = state.unsentSince;
 
   // Flatten workout history into one row PER EXERCISE PER SESSION
   // so each exercise's sets/reps/weight are tracked individually over time
@@ -1711,23 +1904,44 @@ async function syncToSheets() {
     }
   });
 
+  let ok = true;
   if (rows.length > 0) {
-    const payload = { sheet: 'Workouts', mode: 'replace', data: rows };
-    try {
-      await fetch(state.scriptUrl, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-    } catch(e) { showToast('Sync failed — check URL'); return; }
+    ok = await postToSheet({ sheet: 'Workouts', mode: 'replace', data: rows }, opts.keepalive);
   }
+  if (ok) await syncBodyStats(opts.keepalive);
+  syncInFlight = false;
 
-  await syncBodyStats();
-  showToast(`Synced ${rows.length} exercise logs + body stats ✓`);
+  if (ok) {
+    state.lastSentAt = Date.now();
+    if (state.unsentSince === marker) state.unsentSince = null;
+    else scheduleAutoSync(); // more was typed while sending
+    saveState();
+    if (!silent) showToast(`Synced ${rows.length} exercise logs + body stats ✓`);
+  } else {
+    if (!state.unsentSince) state.unsentSince = Date.now();
+    saveState();
+    if (!silent) showToast('Sync failed. Will retry when you are online');
+  }
+  renderSaveStatus();
+  return ok;
 }
 
-async function syncBodyStats() {
+// Sends one payload. keepalive lets the send finish after the app is closed,
+// but browsers cap it at 64 KB, so bigger sends go the normal way.
+async function postToSheet(payload, keepalive) {
+  const body = JSON.stringify(payload);
+  const base = { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body };
+  try {
+    if (keepalive && body.length < 60000) {
+      try { await fetch(state.scriptUrl, Object.assign({ keepalive: true }, base)); return true; }
+      catch (e) { /* fall through to a normal send */ }
+    }
+    await fetch(state.scriptUrl, base);
+    return true;
+  } catch (e) { return false; }
+}
+
+async function syncBodyStats(keepalive) {
   if (!state.scriptUrl) return;
   const rows = state.bodyStats.map(s => [
     new Date(s.date).toLocaleDateString(),
@@ -1738,14 +1952,7 @@ async function syncBodyStats() {
   ]);
   if (rows.length === 0) return;
   const payload = { sheet: 'BodyStats', mode: 'replace', data: rows };
-  try {
-    await fetch(state.scriptUrl, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-  } catch(e) { /* silent fail, main sync will report */ }
+  await postToSheet(payload, keepalive); // silent fail, main sync will report
 }
 
 
@@ -1765,7 +1972,19 @@ if (_di) {
   const _n = new Date();
   _di.value = _n.getFullYear() + '-' + String(_n.getMonth()+1).padStart(2,'0') + '-' + String(_n.getDate()).padStart(2,'0');
 }
+// Bring back notes typed during a workout in progress
+const _ni = document.getElementById('workout-notes-input');
+if (_ni && state.draftNotes) _ni.value = state.draftNotes;
+// Keep the date of a workout in progress
+const _live = state.workoutHistory.find(w => w.draft && w.type === state.selectedDay && w.location === state.selectedLocation);
+if (_di && _live) {
+  const _ld = new Date(_live.date);
+  _di.value = _ld.getFullYear() + '-' + String(_ld.getMonth()+1).padStart(2,'0') + '-' + String(_ld.getDate()).padStart(2,'0');
+}
 renderToday();
+renderSaveStatus();
+// Anything not sent last time (offline, app closed mid-send) goes now
+if (state.unsentSince) scheduleAutoSync(2000);
 </script>
 </body>
 </html>
